@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HCDE 439 Assignment 6: Glow Painter</title>
+  <style>
+    :root { --ink:#1e293b; --muted:#475569; --line:#e2e8f0; --accent:#b45309; --bg:#ffffff; --panel:#f8fafc; --todo:#fef3c7; --todo-line:#d97706; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color:var(--ink); background:var(--bg); line-height:1.6; }
+    main { max-width: 860px; margin: 0 auto; padding: 24px 20px 80px; }
+    nav a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    nav a:hover { text-decoration: underline; }
+    h1 { font-size: 2rem; margin: 18px 0 4px; line-height: 1.2; }
+    h2 { font-size: 1.4rem; margin: 48px 0 8px; padding-top: 16px; border-top: 1px solid var(--line); }
+    h3 { font-size: 1.1rem; margin: 28px 0 6px; }
+    .lede { color: var(--muted); font-size: 1.05rem; margin-top: 0; }
+    figure { margin: 18px 0; padding: 0; }
+    figure img, figure video { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; display: block; }
+    figcaption { font-size: .93rem; color: var(--muted); margin-top: 8px; }
+    table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: .95rem; }
+    th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: var(--panel); }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 16px; border-radius: 8px; overflow-x: auto; font-size: .85rem; line-height: 1.5; }
+    pre.plain { background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em; }
+    .calc { background: var(--panel); border-left: 4px solid var(--accent); padding: 10px 16px; margin: 12px 0; border-radius: 0 6px 6px 0; }
+    .calc p { margin: 4px 0; }
+    .todo { background: var(--todo); border: 2px dashed var(--todo-line); border-radius: 8px; padding: 14px 16px; margin: 14px 0; color: #78350f; }
+    .todo strong { display: block; margin-bottom: 4px; }
+    ul.parts { padding-left: 20px; }
+  </style>
+</head>
+<body>
+<main>
+  <nav><a href="../index.html">&larr; Home</a></nav>
+  <h1>Assignment 6: Glow Painter</h1>
+  <p class="lede">A p5.js drawing page that talks to an Arduino over Web Serial. A joystick on the Arduino steers a glowing brush on the page; the color I pick on the page with the mouse or keyboard lights up a real RGB LED.</p>
+  <p><strong>Try it:</strong> <a href="glow-painter/index.html">Glow Painter</a> (Chrome or Edge; plug in the Arduino running <a href="code/glow_painter.ino">glow_painter.ino</a>, then click Connect Arduino).</p>
+
+  <h2>1. Interaction design</h2>
+  <table>
+    <tr><th>I do this</th><th>This changes</th></tr>
+    <tr><td>Push the joystick (Arduino A0, A1)</td><td>The brush moves on the page; farther push = faster</td></tr>
+    <tr><td>Press the joystick down (Arduino D2)</td><td>Pen goes down (painting) or up (moving). The real LED goes full brightness when painting and dims to 25&nbsp;% when the pen is up</td></tr>
+    <tr><td>Click a color swatch, or keys 1&ndash;6</td><td>Paint color on the page <em>and</em> the real RGB LED color (D9, D10, D11)</td></tr>
+    <tr><td>Key C</td><td>Clears the page; the real LED flashes white</td></tr>
+    <tr><td>Mouse wheel or [ ]; click on the paper; space; F</td><td>Brush size; jump the brush; pen up/down; flip the joystick's up/down</td></tr>
+  </table>
+
+  <h2>2. Schematic</h2>
+  <figure>
+    <img src="images/a6_schematic.png" alt="Schematic: a joystick module with two potentiometers and a push switch. VRx goes to A0, VRy to A1 and SW to D2; the module gets 5 V and ground from the Uno. Pins D9, D10 and D11 each go through a 220 ohm resistor to the red, green and blue legs of a common-cathode RGB LED whose common leg goes to ground.">
+    <figcaption><strong>Figure 1.</strong> Inputs on the left: the joystick is two potentiometers (voltage dividers between 5 V and GND) whose middle pins go to the analog pins A0 and A1, plus a switch to GND on D2. D2 uses the Uno&rsquo;s internal pull-up, so no extra resistor is needed. Output on the right: the RGB LED&rsquo;s three colors are on PWM pins D9, D10, D11 so <code>analogWrite()</code> can mix any color; each has its own 220 &Omega; resistor to limit the current (calculations below). The LED is common cathode, so its shared leg goes to GND and a higher PWM value means brighter. <a href="images/a6_schematic.svg">SVG</a></figcaption>
+  </figure>
+
+  <h2>3. Calculations</h2>
+  <div class="calc">
+    <p><strong>Joystick &rarr; <code>analogRead()</code>:</strong> each axis is a potentiometer between 5 V and GND, so its middle pin gives 0&ndash;5 V. The Uno&rsquo;s 10-bit converter turns that into <code>reading = V &times; 1023 / 5</code>: 0 V &rarr; 0, 5 V &rarr; 1023, and at rest about 2.5 V &rarr; about 512. The page shows the voltage back as <code>reading &times; 5 / 1023</code>.</p>
+    <p><strong>Reading &rarr; brush speed:</strong> <code>speed = (reading &minus; 512) / 512 &times; 6</code> pixels per frame. Pushed fully: (1023 &minus; 512) / 512 &times; 6 = 6 px per frame = 360 px/s at 60 frames/s. Readings within &plusmn;60 of 512 (&plusmn;0.29 V) count as zero, because a real stick does not rest exactly at 512.</p>
+    <p><strong>Button (D2):</strong> released, the internal pull-up holds D2 at 5 V (HIGH); pressed, the switch connects it to GND (LOW). The firmware counts a press once per 200 ms to ignore contact bounce.</p>
+    <p><strong>LED resistors (220 &Omega;):</strong> red (forward voltage about 2.0 V): <code>(5 &minus; 2.0) / 220 = 13.6 mA</code>. Green and blue (about 3.0 V): <code>(5 &minus; 3.0) / 220 = 9.1 mA</code>. All under the 20 mA recommended per Uno pin; all three on together draw about 32 mA.</p>
+    <p><strong>LED color:</strong> the page sends three numbers 0&ndash;255; <code>analogWrite(pin, value)</code> turns them into PWM duty cycles of value / 255 (e.g. blue 255 = 100 %, red 30 = 12 %). Pen up sends 25 % of the color, e.g. blue (30, 120, 255) becomes (8, 30, 64).</p>
+    <p><strong>Serial messages:</strong> Arduino &rarr; page every 20 ms (50 per second): <code>x,y,presses</code>, e.g. <code>1023,498,3</code>. Page &rarr; Arduino when the color changes: <code>r,g,b</code>, e.g. <code>30,120,255</code>. Both at 9600 baud.</p>
+  </div>
+
+  <h2>4. Circuit</h2>
+  <figure>
+    <img src="images/a6_circuit.jpg" alt="Photo of my circuit: an Elegoo Uno R3 on the left, wired to a breadboard on the right with an RGB LED, three resistors and jumper wires; the joystick's wires leave the picture at the bottom left.">
+    <figcaption><strong>Figure 2.</strong> My circuit, wired as in Figure 1. The red, green and blue jumpers run from Uno pins D9, D10 and D11 to the three 220 &Omega; resistors, which lead to the RGB LED&rsquo;s color legs; the LED&rsquo;s common (longest) leg is wired back to the Uno GND. The joystick (out of frame, bottom left) is wired to the Uno&rsquo;s 5V, GND, A0, A1 and D2. Each color has its own resistor so the three colors can be set independently.</figcaption>
+  </figure>
+
+  <h2>5. Firmware</h2>
+  <p>Download: <a href="code/glow_painter.ino">glow_painter.ino</a>. No Arduino libraries.</p>
+  <pre><code>
+// Inputs: a joystick module (X axis, Y axis and its push button). Output: a common-cathode RGB LED.
+// The Arduino sends the joystick to the p5.js page, and the page sends back the paint color for the LED.
+
+// Analog pin wired to the joystick&#x27;s VRx pin (left/right)
+const int JOY_X_PIN = A0;
+// Analog pin wired to the joystick&#x27;s VRy pin (up/down)
+const int JOY_Y_PIN = A1;
+// Digital pin wired to the joystick&#x27;s SW pin (pressing the stick down)
+const int JOY_SW_PIN = 2;
+// PWM pin wired through a 220 ohm resistor to the LED&#x27;s red leg
+const int RED_PIN = 9;
+// PWM pin wired through a 220 ohm resistor to the LED&#x27;s green leg
+const int GREEN_PIN = 10;
+// PWM pin wired through a 220 ohm resistor to the LED&#x27;s blue leg
+const int BLUE_PIN = 11;
+// Send the joystick to the page every 20 ms, which is 50 times per second
+const unsigned long REPORT_MS = 20;
+// Ignore the button for 200 ms after a press so contact bounce counts as one press
+const unsigned long DEBOUNCE_MS = 200;
+
+// Time the last joystick report was sent
+unsigned long lastReportMs = 0;
+// Number of button presses so far; it wraps from 255 to 0, and the page only looks for a change
+byte pressCount = 0;
+// Whether the button was down at the last check, to find the moment it is pressed
+bool wasDown = false;
+// Time of the last counted press, for the debounce
+unsigned long lastPressMs = 0;
+// Red, green and blue values (0 to 255) of the line being received from the page
+int color[3] = {0, 0, 0};
+// Which of the three numbers in the line is being received now: 0 red, 1 green, 2 blue
+int field = 0;
+// The number being built up digit by digit
+int value = 0;
+
+// setup() runs once when the Arduino powers up or resets (opening the port from the page also resets it)
+void setup() {
+  // Start serial at 9600 bits per second, the same speed the page uses
+  Serial.begin(9600);
+  // Turn on the built-in pull-up resistor: the pin reads HIGH until the pressed button connects it to GND
+  pinMode(JOY_SW_PIN, INPUT_PULLUP);
+  // Make the red pin an output so it can drive the LED
+  pinMode(RED_PIN, OUTPUT);
+  // Make the green pin an output
+  pinMode(GREEN_PIN, OUTPUT);
+  // Make the blue pin an output
+  pinMode(BLUE_PIN, OUTPUT);
+}
+
+// loop() runs over and over forever
+void loop() {
+  // Read any color line the page has sent and update the LED
+  readColor();
+  // Count a new joystick button press
+  checkButton();
+  // Send the joystick to the page every 20 ms
+  report();
+}
+
+// Reads text like &quot;255,120,0&quot; followed by a newline, one character at a time, so the loop never waits
+void readColor() {
+  // Handle every character that has arrived
+  while (Serial.available() &gt; 0) {
+    // Take the next character
+    char c = Serial.read();
+    // A digit adds to the current number
+    if (c &gt;= &#x27;0&#x27; &amp;&amp; c &lt;= &#x27;9&#x27;) {
+      // Shift the number one place left and add the new digit, e.g. 12 then &#x27;5&#x27; gives 125
+      value = value * 10 + (c - &#x27;0&#x27;);
+    // A comma ends the red or green number
+    } else if (c == &#x27;,&#x27;) {
+      // Store the number if there is room for it
+      if (field &lt; 3) color[field] = constrain(value, 0, 255);
+      // Move to the next number
+      field++;
+      // Start the next number at 0
+      value = 0;
+    // A newline ends the line
+    } else if (c == &#x27;\n&#x27;) {
+      // Only use the line if it had exactly three numbers (two commas before the newline)
+      if (field == 2) {
+        // Store the blue number
+        color[2] = constrain(value, 0, 255);
+        // Show the color on the LED
+        showColor();
+      }
+      // Get ready for the next line
+      field = 0;
+      // Start the next number at 0
+      value = 0;
+    }
+  }
+}
+
+// Sends the stored color to the LED with PWM: 0 is off, 255 is fully on
+void showColor() {
+  // Red brightness
+  analogWrite(RED_PIN, color[0]);
+  // Green brightness
+  analogWrite(GREEN_PIN, color[1]);
+  // Blue brightness
+  analogWrite(BLUE_PIN, color[2]);
+}
+
+// Counts one press each time the button goes from up to down
+void checkButton() {
+  // The pin reads LOW while the stick is pressed, because the button connects it to GND
+  bool down = digitalRead(JOY_SW_PIN) == LOW;
+  // Count only the moment of pressing, and only if 200 ms have passed since the last press
+  if (down &amp;&amp; !wasDown &amp;&amp; millis() - lastPressMs &gt; DEBOUNCE_MS) {
+    // Add one press
+    pressCount++;
+    // Remember when it happened
+    lastPressMs = millis();
+  }
+  // Remember the state for the next check
+  wasDown = down;
+}
+
+// Sends one line &quot;x,y,presses&quot;, e.g. &quot;512,498,3&quot;, to the page
+void report() {
+  // Wait until 20 ms have passed since the last line
+  if (millis() - lastReportMs &lt; REPORT_MS) return;
+  // Remember when this line is sent
+  lastReportMs = millis();
+  // X position: 0 (one side) to 1023 (other side), about 512 when the stick is let go
+  Serial.print(analogRead(JOY_X_PIN));
+  // Comma between numbers
+  Serial.print(&#x27;,&#x27;);
+  // Y position, same range
+  Serial.print(analogRead(JOY_Y_PIN));
+  // Comma between numbers
+  Serial.print(&#x27;,&#x27;);
+  // Press count, then end the line
+  Serial.println(pressCount);
+}
+</code></pre>
+
+  <h2>6. p5.js code</h2>
+  <p>Files: <a href="glow-painter/index.html">glow-painter/index.html</a> (the page) and <a href="glow-painter/index.js">glow-painter/index.js</a> (the sketch, below). Like the class <code>p5-arduino</code> examples, it uses the <a href="https://github.com/gohai/p5.webserial">p5.webserial</a> library: <code>createSerial()</code>, <code>port.readUntil("
+")</code> to read the joystick lines and <code>port.write()</code> to send the color. <code>setup()</code> makes the canvas and the Connect button; <code>draw()</code> reads the serial lines, moves the brush from the joystick, paints, draws the page and sends the LED color.</p>
+  <pre><code>// Glow Painter: steer a glowing brush with the Arduino joystick; the paint color shows on the real RGB LED.
+
+// Joystick reading when the stick is let go: the middle of 0 to 1023
+const JOY_CENTER = 512;
+// Readings this close to the center count as &quot;let go&quot;, because a real stick rests a little off 512
+const DEAD_ZONE = 60;
+// Fastest brush speed in pixels per frame, reached with the stick pushed all the way (6 px x 60 frames = 360 px per second)
+const MAX_SPEED = 6;
+// Paper (drawing area) position and size on the canvas
+const PAPER_X = 20;
+// Top edge of the paper
+const PAPER_Y = 50;
+// Paper width in pixels
+const PAPER_W = 600;
+// Paper height in pixels
+const PAPER_H = 500;
+// The six paint colors as [red, green, blue], 0 to 255 each
+const PALETTE = [[255, 40, 40], [255, 150, 0], [255, 230, 0], [40, 220, 60], [30, 120, 255], [190, 60, 255]];
+// Names of the six colors, shown on the page
+const NAMES = [&#x27;red&#x27;, &#x27;orange&#x27;, &#x27;yellow&#x27;, &#x27;green&#x27;, &#x27;blue&#x27;, &#x27;purple&#x27;];
+// How bright the LED is while the pen is up: 25 percent of the paint color
+const PEN_UP_LEVEL = 0.25;
+// How long the LED flashes white after clearing the paper, in milliseconds
+const FLASH_MS = 400;
+// Shortest time between two color lines sent to the Arduino, in milliseconds
+const SEND_GAP_MS = 50;
+// Smallest and largest brush sizes in pixels
+const MIN_SIZE = 4;
+// Largest brush size in pixels
+const MAX_SIZE = 40;
+
+// Off-screen picture that keeps everything painted so far
+let paper;
+// Brush position on the paper, starting in the middle
+let brushX = PAPER_W / 2;
+// Brush height position on the paper
+let brushY = PAPER_H / 2;
+// Brush position in the previous frame, so a line can be drawn between the two
+let prevX = brushX;
+// Previous height position
+let prevY = brushY;
+// Whether the pen is touching the paper (painting) or lifted (only moving)
+let penDown = false;
+// Which palette color is in use, 0 to 5
+let colorIndex = 4;
+// Brush size in pixels
+let brushSize = 12;
+// When the LED white flash ends, in milliseconds since the page started
+let flashUntil = 0;
+// Set to -1 to turn the Y axis the other way if the joystick module is mounted differently
+let ySign = 1;
+
+// Latest joystick X reading from the Arduino, 0 to 1023
+let joyX = JOY_CENTER;
+// Latest joystick Y reading from the Arduino, 0 to 1023
+let joyY = JOY_CENTER;
+// Latest button press count from the Arduino
+let presses = 0;
+// Press count from the previous line, or null before the first line
+let lastPresses = null;
+
+// Serial speed; must match Serial.begin() in the firmware
+const BAUD_RATE = 9600;
+// The serial port object from the p5.webserial library
+let port;
+// The Connect / Disconnect button
+let connectBtn;
+// True after the first joystick line arrives, which means the Arduino has finished restarting
+let ready = false;
+// The last color line sent, so the same line is not sent again and again
+let lastSent = &#x27;&#x27;;
+// Time the last color line was sent
+let lastSendMs = 0;
+// Status message shown on the page
+let status = &#x27;Not connected. Click &quot;Connect Arduino&quot; (Chrome or Edge).&#x27;;
+
+// setup() runs once when the page loads
+function setup() {
+  // Make the canvas 900 x 580 pixels
+  const canvas = createCanvas(900, 580);
+  // Put it inside the element with id &quot;stage&quot;
+  canvas.parent(&#x27;stage&#x27;);
+  // Make the off-screen paper the size of the drawing area
+  paper = createGraphics(PAPER_W, PAPER_H);
+  // Start with blank dark paper
+  clearPaper();
+  // Make the serial port object (p5.webserial library)
+  port = createSerial();
+  // Ports this browser was allowed to use before
+  const usedPorts = usedSerialPorts();
+  // If there is one, reopen it without asking again
+  if (usedPorts.length &gt; 0) port.open(usedPorts[0], BAUD_RATE);
+  // Make the connect button
+  connectBtn = createButton(&#x27;Connect Arduino&#x27;);
+  // Put it in the element with id &quot;controls&quot;
+  connectBtn.parent(&#x27;controls&#x27;);
+  // Open or close the port when it is clicked
+  connectBtn.mousePressed(toggleConnection);
+  // Use a monospace font for the readouts
+  textFont(&#x27;monospace&#x27;);
+  // Warn if this browser has no Web Serial
+  if (!(&#x27;serial&#x27; in navigator)) status = &#x27;This browser has no Web Serial. Use Chrome or Edge.&#x27;;
+}
+
+// draw() runs about 60 times per second
+function draw() {
+  // Dark page background
+  background(15, 18, 24);
+  // Read every complete line the Arduino has sent
+  readSerial();
+  // Move the brush with the joystick (or the arrow keys when no Arduino is connected)
+  moveBrush();
+  // Paint on the paper if the pen is down
+  paint();
+  // Show the paper
+  image(paper, PAPER_X, PAPER_Y);
+  // Show where the brush is
+  drawBrush();
+  // Show the palette, the LED and the joystick readout on the right
+  drawPanel();
+  // Send the LED color to the Arduino
+  sendColor();
+}
+
+// Turns one joystick reading (0 to 1023) into a brush speed in pixels per frame
+function axisSpeed(raw) {
+  // How far the stick is from its resting point: -512 to +511
+  const offset = raw - JOY_CENTER;
+  // Inside the dead zone the brush stays still
+  if (Math.abs(offset) &lt; DEAD_ZONE) return 0;
+  // Otherwise the speed grows with the offset, up to MAX_SPEED at the end of the stick&#x27;s travel
+  return (offset / JOY_CENTER) * MAX_SPEED;
+}
+
+// Updates the brush position from the joystick or the arrow keys
+function moveBrush() {
+  // Remember where the brush was
+  prevX = brushX;
+  // Remember the previous height position too
+  prevY = brushY;
+  // Speed from the joystick X axis
+  let dx = axisSpeed(joyX);
+  // Speed from the joystick Y axis, flipped if needed
+  let dy = axisSpeed(joyY) * ySign;
+  // With no Arduino, the arrow keys move the brush so the page can still be tried
+  if (!ready) {
+    // Left arrow moves left, right arrow moves right
+    dx = (keyIsDown(RIGHT_ARROW) ? MAX_SPEED : 0) - (keyIsDown(LEFT_ARROW) ? MAX_SPEED : 0);
+    // Down arrow moves down, up arrow moves up
+    dy = (keyIsDown(DOWN_ARROW) ? MAX_SPEED : 0) - (keyIsDown(UP_ARROW) ? MAX_SPEED : 0);
+  }
+  // Move and keep the brush on the paper
+  brushX = constrain(brushX + dx, 0, PAPER_W);
+  // Same for the height position
+  brushY = constrain(brushY + dy, 0, PAPER_H);
+}
+
+// Paints a line from the previous brush position to the new one while the pen is down
+function paint() {
+  // Nothing to paint while the pen is up
+  if (!penDown) return;
+  // The current paint color
+  const c = PALETTE[colorIndex];
+  // Give the line a soft glow in the same color
+  paper.drawingContext.shadowColor = `rgb(${c[0]},${c[1]},${c[2]})`;
+  // Glow size grows with the brush
+  paper.drawingContext.shadowBlur = brushSize;
+  // Line color
+  paper.stroke(c[0], c[1], c[2]);
+  // Line thickness
+  paper.strokeWeight(brushSize);
+  // Round ends, so a brush that stands still leaves a dot
+  paper.strokeCap(ROUND);
+  // Draw the line
+  paper.line(prevX, prevY, brushX, brushY);
+}
+
+// Fills the paper with its dark background color, removing all painting
+function clearPaper() {
+  // Turn the glow off so the background is flat
+  paper.drawingContext.shadowBlur = 0;
+  // Dark blue-gray paper
+  paper.background(24, 28, 38);
+}
+
+// Draws the brush ring on top of the paper
+function drawBrush() {
+  // The current paint color
+  const c = PALETTE[colorIndex];
+  // Filled when the pen is down, empty when it is up
+  if (penDown) fill(c[0], c[1], c[2]); else noFill();
+  // White outline
+  stroke(255);
+  // Thin outline
+  strokeWeight(2);
+  // Draw the ring at the brush position on the canvas
+  circle(PAPER_X + brushX, PAPER_Y + brushY, brushSize + 6);
+  // Paper frame color
+  stroke(70, 80, 100);
+  // No fill for the frame
+  noFill();
+  // Frame around the paper
+  rect(PAPER_X, PAPER_Y, PAPER_W, PAPER_H);
+}
+
+// Works out the LED color: the paint color, dimmed while the pen is up, or white just after clearing
+function ledColor() {
+  // White flash right after clearing
+  if (millis() &lt; flashUntil) return [255, 255, 255];
+  // Full color while painting, a quarter of it while the pen is up
+  const level = penDown ? 1 : PEN_UP_LEVEL;
+  // Scale each of red, green and blue and round to whole numbers
+  return PALETTE[colorIndex].map((v) =&gt; Math.round(v * level));
+}
+
+// Finds which palette swatch is at a canvas position, or -1 if none
+function swatchAt(x, y) {
+  // Check each of the six swatches
+  for (let i = 0; i &lt; PALETTE.length; i++) {
+    // Left edge of swatch i: three per row, 75 pixels apart
+    const sx = 650 + (i % 3) * 75;
+    // Top edge: two rows, 75 pixels apart
+    const sy = 70 + Math.floor(i / 3) * 75;
+    // Is the position inside this 60 x 60 swatch?
+    if (x &gt;= sx &amp;&amp; x &lt;= sx + 60 &amp;&amp; y &gt;= sy &amp;&amp; y &lt;= sy + 60) return i;
+  }
+  // Not on a swatch
+  return -1;
+}
+
+// Draws the palette, the LED preview, the joystick readout and the help text
+function drawPanel() {
+  // No outlines for text
+  noStroke();
+  // Light text
+  fill(230);
+  // Text size for headings
+  textSize(14);
+  // Left-aligned text
+  textAlign(LEFT, BASELINE);
+  // Palette heading
+  text(&#x27;Paint color (click or keys 1-6)&#x27;, 650, 60);
+  // Draw each swatch
+  for (let i = 0; i &lt; PALETTE.length; i++) {
+    // Swatch left edge
+    const sx = 650 + (i % 3) * 75;
+    // Swatch top edge
+    const sy = 70 + Math.floor(i / 3) * 75;
+    // The chosen swatch gets a white outline
+    if (i === colorIndex) stroke(255); else noStroke();
+    // Thick outline
+    strokeWeight(3);
+    // Swatch color
+    fill(PALETTE[i][0], PALETTE[i][1], PALETTE[i][2]);
+    // Draw the swatch
+    rect(sx, sy, 60, 60, 8);
+  }
+  // The color being sent to the real LED
+  const led = ledColor();
+  // Glow in the LED&#x27;s color
+  drawingContext.shadowColor = `rgb(${led[0]},${led[1]},${led[2]})`;
+  // Glow size
+  drawingContext.shadowBlur = 30;
+  // LED color
+  fill(led[0], led[1], led[2]);
+  // No outline
+  noStroke();
+  // Draw the LED preview
+  circle(690, 250, 50);
+  // Turn the glow off for everything else
+  drawingContext.shadowBlur = 0;
+  // Light text
+  fill(230);
+  // Smaller text
+  textSize(12);
+  // LED label with the exact numbers sent
+  text(`Real LED: ${led.join(&#x27;, &#x27;)}`, 730, 246);
+  // Pen state under it
+  text(penDown ? &#x27;Pen DOWN (painting)&#x27; : &#x27;Pen up (moving)&#x27;, 730, 264);
+  // Joystick box background
+  fill(30, 36, 48);
+  // Joystick box: 120 x 120 pixels
+  rect(650, 300, 120, 120, 6);
+  // Dot color
+  fill(255, 170, 60);
+  // Dot position follows the raw readings: 0 to 1023 scaled to the box
+  circle(650 + (joyX / 1023) * 120, 300 + (joyY / 1023) * 120, 12);
+  // Light text
+  fill(230);
+  // Raw X reading and its voltage: reading x 5 V / 1023
+  text(`X ${joyX}  ${(joyX * 5 / 1023).toFixed(2)} V`, 780, 330);
+  // Raw Y reading and its voltage
+  text(`Y ${joyY}  ${(joyY * 5 / 1023).toFixed(2)} V`, 780, 350);
+  // Button presses counted by the Arduino
+  text(`Presses ${presses}`, 780, 370);
+  // Brush size
+  text(`Brush ${brushSize} px`, 780, 390);
+  // Muted text for help
+  fill(150, 160, 178);
+  // Help lines
+  text(&#x27;Joystick: move brush&#x27;, 650, 450);
+  // Second help line
+  text(&#x27;Press stick / space: pen up/down&#x27;, 650, 468);
+  // Third help line
+  text(&#x27;Wheel or [ ]: brush size&#x27;, 650, 486);
+  // Fourth help line
+  text(&#x27;C: clear (LED flashes white)&#x27;, 650, 504);
+  // Fifth help line
+  text(&#x27;F: flip joystick up/down&#x27;, 650, 522);
+  // Status line across the top
+  fill(230);
+  // Status text size
+  textSize(13);
+  // Show the connection status
+  text(status, 20, 30);
+}
+
+// Sends the LED color to the Arduino as text, e.g. &quot;30,120,255&quot; and a newline
+function sendColor() {
+  // Only send once the Arduino is running and at most every 50 ms
+  if (!ready || millis() - lastSendMs &lt; SEND_GAP_MS) return;
+  // Build the line from the LED color
+  const line = ledColor().join(&#x27;,&#x27;) + &#x27;\n&#x27;;
+  // Skip it if it is the same as the last line sent
+  if (line === lastSent) return;
+  // Send the text to the Arduino
+  port.write(line);
+  // Remember what was sent
+  lastSent = line;
+  // Remember when it was sent
+  lastSendMs = millis();
+}
+
+// Opens the port if it is closed, or closes it if it is open
+function toggleConnection() {
+  // Closed: ask the user to pick the Arduino and open it at 9600 baud
+  if (!port.opened()) port.open(BAUD_RATE);
+  // Open: close it
+  else port.close();
+}
+
+// Reads the lines that have arrived and keeps the button and status up to date
+function readSerial() {
+  // Not connected: reset and stop
+  if (!port.opened()) {
+    // The Arduino restarts when the port opens, so wait for its first line before sending again
+    ready = false;
+    // Forget the old press count, since the Arduino starts again at 0
+    lastPresses = null;
+    // Send the color again once ready
+    lastSent = &#x27;&#x27;;
+    // Button text
+    connectBtn.html(&#x27;Connect Arduino&#x27;);
+    // Status text
+    if (&#x27;serial&#x27; in navigator) status = &#x27;Not connected. Click &quot;Connect Arduino&quot;. Arrow keys + space work without it.&#x27;;
+    // Nothing to read
+    return;
+  }
+  // Connected: button closes the port
+  connectBtn.html(&#x27;Disconnect&#x27;);
+  // Show this until the first line arrives
+  if (!ready) status = &#x27;Connected, waiting for the Arduino...&#x27;;
+  // Take one complete line; it is empty if no full line has arrived yet
+  let line = port.readUntil(&#x27;\n&#x27;);
+  // Handle lines until none are left
+  while (line.length &gt; 0) {
+    // Use the line
+    handleLine(line);
+    // Take the next one
+    line = port.readUntil(&#x27;\n&#x27;);
+  }
+}
+
+// Handles one line from the Arduino: &quot;x,y,presses&quot;
+function handleLine(line) {
+  // Split at the commas and turn each piece into a number
+  const parts = line.trim().split(&#x27;,&#x27;).map(Number);
+  // Ignore broken lines, such as a half line right after the Arduino restarts
+  if (parts.length !== 3 || parts.some(isNaN)) return;
+  // Store the X reading
+  joyX = parts[0];
+  // Store the Y reading
+  joyY = parts[1];
+  // Store the press count
+  presses = parts[2];
+  // A change in the count means the stick was pressed: lift or lower the pen
+  if (lastPresses !== null &amp;&amp; presses !== lastPresses) togglePen();
+  // Remember the count for next time
+  lastPresses = presses;
+  // The Arduino is running, so colors can be sent
+  ready = true;
+  // Tell the user
+  status = &#x27;Live: joystick -&gt; page, color -&gt; LED.&#x27;;
+}
+
+// Lifts or lowers the pen
+function togglePen() {
+  // Flip the pen state
+  penDown = !penDown;
+  // Start the new line where the brush is now, so no line jumps from an old position
+  prevX = brushX;
+  // Same for the height position
+  prevY = brushY;
+}
+
+// Runs when a key is pressed
+function keyPressed() {
+  // Keys 1 to 6 pick a color
+  if (key &gt;= &#x27;1&#x27; &amp;&amp; key &lt;= &#x27;6&#x27;) colorIndex = Number(key) - 1;
+  // Space lifts or lowers the pen, like pressing the stick
+  if (key === &#x27; &#x27;) togglePen();
+  // C clears the paper and flashes the LED white
+  if (key === &#x27;c&#x27; || key === &#x27;C&#x27;) { clearPaper(); flashUntil = millis() + FLASH_MS; }
+  // [ makes the brush smaller
+  if (key === &#x27;[&#x27;) brushSize = Math.max(MIN_SIZE, brushSize - 2);
+  // ] makes the brush bigger
+  if (key === &#x27;]&#x27;) brushSize = Math.min(MAX_SIZE, brushSize + 2);
+  // F turns the joystick&#x27;s up/down direction the other way
+  if (key === &#x27;f&#x27; || key === &#x27;F&#x27;) ySign = -ySign;
+  // Stop space and the arrow keys from scrolling the page
+  return !(key === &#x27; &#x27; || [UP_ARROW, DOWN_ARROW, LEFT_ARROW, RIGHT_ARROW].includes(keyCode));
+}
+
+// Runs when the mouse is clicked
+function mousePressed() {
+  // Which swatch was clicked, if any
+  const i = swatchAt(mouseX, mouseY);
+  // Pick that color
+  if (i &gt;= 0) colorIndex = i;
+  // A click on the paper moves the brush there
+  if (mouseX &gt; PAPER_X &amp;&amp; mouseX &lt; PAPER_X + PAPER_W &amp;&amp; mouseY &gt; PAPER_Y &amp;&amp; mouseY &lt; PAPER_Y + PAPER_H) {
+    // New brush position, with the pen lifted so no line is drawn to it
+    brushX = mouseX - PAPER_X;
+    // New height position
+    brushY = mouseY - PAPER_Y;
+    // Start the next line from here
+    prevX = brushX;
+    // Same for the height position
+    prevY = brushY;
+  }
+}
+
+// Runs when the mouse wheel turns over the page
+function mouseWheel(event) {
+  // Ignore the wheel outside the canvas
+  if (mouseX &lt; 0 || mouseX &gt; width || mouseY &lt; 0 || mouseY &gt; height) return true;
+  // Wheel down makes the brush smaller, up makes it bigger, by 2 pixels per notch
+  brushSize = constrain(brushSize + (event.delta &gt; 0 ? -2 : 2), MIN_SIZE, MAX_SIZE);
+  // Stop the page from scrolling
+  return false;
+}
+</code></pre>
+
+  <h2>7. Operation</h2>
+  <figure>
+    <img src="images/a6_demo.gif" alt="Animated GIF: moving the joystick draws red lines on the Glow Painter page; clicking a swatch changes the real RGB LED on the breadboard to purple, then green; then yellow lines are drawn.">
+    <figcaption><strong>Figure 3.</strong> Moving the joystick steers the brush and draws on the page (Arduino &rarr; page). Clicking a color swatch changes the paint color and the real RGB LED on the breadboard (page &rarr; Arduino). Sped up 2&times;; <a href="images/a6_demo.mp4">full-speed video</a>.</figcaption>
+  </figure>
+
+  <h2>8. Use of AI tools(details in ai.txt)</h2>
+  <p>I used Claude to help modify and comment the firmware and p5.js code(adapted from the class example in the repository), draw the schematic and wiring diagram, and draft this page. I built, wired and tested the circuit myself.</p>
+
+  <p style="margin-top:48px"><a href="../index.html">&larr; Back to home</a></p>
+</main>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Text encoding of the page -->
+  <meta charset="utf-8">
+  <!-- Fit the page to the screen width -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Title in the browser tab -->
+  <title>Glow Painter</title>
+  <!-- The p5.js library, which runs setup() and draw() (same version as the class examples) -->
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.9.0/lib/p5.js"></script>
+  <!-- The p5.webserial library from the class examples: createSerial(), readUntil(), write() -->
+  <script src="https://unpkg.com/@gohai/p5.webserial@^1/libraries/p5.webserial.js"></script>
+  <!-- My sketch (index.js): joystick brush and LED color -->
+  <script src="index.js"></script>
+  <!-- Page colors and button style -->
+  <style>
+    /* Dark page with light text */
+    body { margin: 0; background: #0f1218; color: #e6e9ef; font-family: system-ui, sans-serif; }
+    /* Center the content */
+    main { max-width: 920px; margin: 0 auto; padding: 16px; }
+    /* Space under the button */
+    #controls { margin-bottom: 10px; }
+    /* Blue connect button */
+    button { font: 600 1rem system-ui, sans-serif; padding: 10px 16px; border: 0; border-radius: 8px; background: #5b86ff; color: #07101f; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main>
+    <!-- Page heading -->
+    <h1>Glow Painter</h1>
+    <!-- Short instructions -->
+    <p>Plug in the Arduino running glow_painter.ino, then click Connect Arduino. No Arduino? Use the arrow keys and space.</p>
+    <!-- index.js puts the Connect button here -->
+    <div id="controls"></div>
+    <!-- index.js puts the canvas here -->
+    <div id="stage"></div>
+  </main>
+</body>
+</html>
