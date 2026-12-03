@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartGlow - Allen Liu | HCDE 439</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  #stage {
+    position: relative; width: 2420px; height: 1360px; flex: none;
+    background: #fff; overflow: hidden; transform-origin: center center;
+    font-family: Arial, "Liberation Sans", Helvetica, sans-serif; color: #666;
+  }
+  .hdr { position: absolute; top: 18px; font-size: 33.5px; line-height: 52px; color: #595959; white-space: nowrap; }
+  .hdr.l { left: 24px; }
+  .hdr.r { right: 57px; }
+  h1 {
+    position: absolute; left: 90px; top: 118px; margin: 0; font-weight: 400;
+    font-size: 94px; line-height: 140px; color: #000; white-space: nowrap;
+  }
+  .sec { position: absolute; left: 107px; white-space: nowrap; }
+  .sec h2 { margin: 0; font-weight: 400; font-size: 40px; line-height: 50px; color: #666; }
+  .sec ul { list-style: none; margin: 0; padding: 0; font-size: 37px; color: #666; }
+  .sec li { position: relative; padding-left: 121px; }
+  .sec li::before { content: "\25CF"; position: absolute; left: 30px; font-size: 1em; }
+  .sec li.sub { padding-left: 242px; }
+  .sec li.sub::before { content: "\25CB"; left: 152px; font-size: 1em; }
+  #s1 { top: 278px; }
+  #s1 ul { margin-top: 3px; line-height: 55px; font-size: 40px; }
+  #s2 { top: 553px; }
+  #s2 ul { margin-top: 4px; line-height: 50.4px; }
+  #s3 { top: 956px; }
+  #s3 ul { margin-top: 4px; line-height: 50.4px; }
+  #sketch { position: absolute; left: 1335px; top: 150px; width: 1060px; }
+  #sketch svg { display: block; width: 100%; height: auto; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="hdr l">HCDE 439: Physical Computing</div>
+  <div class="hdr r">Autumn 26</div>
+  <h1>SmartGlow - Allen Liu</h1>
+
+  <section class="sec" id="s1">
+    <h2>Project Concept and Motivation</h2>
+    <ul>
+      <li>SmartGlow is a LED light strip that helps people interact with<br>sound in a room. It responds to sound from the mic by<br>lighting LEDs</li>
+    </ul>
+  </section>
+
+  <section class="sec" id="s2">
+    <h2>Anticipated Bill of Materials</h2>
+    <ul>
+      <li>Servo + paper needle (shows loudness).</li>
+      <li>Arduino Uno (drives strip and servo).</li>
+      <li>Laptop mic + p5.js page (hears and analyzes sound).</li>
+      <li>10 k&Omega; knob (sets sensitivity).</li>
+      <li>Push button (switches effect).</li>
+      <li>Resistor, capacitors, 5 V supply (protect strip, power servo)</li>
+    </ul>
+  </section>
+
+  <section class="sec" id="s3">
+    <h2>Timeline and Contingency</h2>
+    <ul>
+      <li>Week 1 setup hardware to test if LEDs respond to sound</li>
+      <li class="sub">switch to clap detection if the LED response if not<br>expected</li>
+      <li>Week 2 sensitivity knob and effect button. Build 2&ndash;3 effects. Start<br>speech recognition with a few keywords.</li>
+      <li class="sub">Speech is unreliable by Dec 1: commit to clap detection</li>
+      <li>Week 3 more fine tuning and functionality or effects</li>
+    </ul>
+  </section>
+
+  <div id="sketch">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 640" role="img" aria-label="Second sketch of SmartGlow, with the LED strip separate from the control box. A small control box holds the microphone grille, a sensitivity knob, an effect button, an ON/OFF slide switch, a green power light and a needle dial. A USB cable leaves the top of the box toward the laptop. A three-wire cable carrying 5 volts, ground and data runs from the bottom of the box to a separate long LED strip with 16 lit LEDs behind a frosted diffuser. On the right, two small panels show the ON position with a lit strip and the OFF position with a dark strip, and a note says you can also say off or clap once." style="font-family:Helvetica,Arial,sans-serif">
+  <defs>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" /></filter>
+  </defs>
+  <rect width="1100" height="640" fill="#ffffff" />
+
+  <text x="40" y="44" font-size="26" font-weight="bold" fill="#1B2236">SmartGlow: device sketch, strip separate from the controls</text>
+
+  <!-- USB to laptop -->
+  <text x="466" y="114" font-size="14" fill="#4A5568">USB to laptop</text>
+  <rect x="428" y="94" width="24" height="16" rx="3" fill="#f4f4f4" stroke="#222" stroke-width="1.5" />
+  <line x1="440" y1="110" x2="440" y2="130" stroke="#222" stroke-width="3" />
+
+  <!-- incoming sound -->
+  <g fill="none" stroke="#222" stroke-width="1.6" stroke-linecap="round">
+    <path d="M40 168 Q62 192 40 216" />
+    <path d="M62 152 Q92 192 62 232" />
+  </g>
+  <text x="62" y="262" text-anchor="middle" font-size="14" fill="#4A5568">music, voice,</text>
+  <text x="62" y="279" text-anchor="middle" font-size="14" fill="#4A5568">clap</text>
+
+  <!-- control box -->
+  <text x="120" y="122" font-size="18" font-weight="bold" fill="#B8431F">Control box</text>
+  <rect x="120" y="130" width="420" height="270" rx="22" fill="#f1efea" stroke="#222" stroke-width="2" />
+
+  <g stroke="#222" stroke-width="1.5" fill="#ffffff">
+    <circle cx="190" cy="192" r="24" />
+    <circle cx="330" cy="192" r="26" />
+    <circle cx="470" cy="192" r="18" fill="#e9e5dc" />
+  </g>
+  <circle cx="178" cy="180" r="2.5" fill="#555" /><circle cx="178" cy="192" r="2.5" fill="#555" /><circle cx="178" cy="204" r="2.5" fill="#555" /><circle cx="190" cy="180" r="2.5" fill="#555" /><circle cx="190" cy="192" r="2.5" fill="#555" /><circle cx="190" cy="204" r="2.5" fill="#555" /><circle cx="202" cy="180" r="2.5" fill="#555" /><circle cx="202" cy="192" r="2.5" fill="#555" /><circle cx="202" cy="204" r="2.5" fill="#555" />
+  <line x1="330" y1="192" x2="344" y2="173" stroke="#222" stroke-width="3" stroke-linecap="round" />
+  <rect x="160" y="296" width="60" height="30" rx="15" fill="#2E9E5B" stroke="#222" stroke-width="1.5" /><circle cx="203" cy="311" r="12" fill="#ffffff" stroke="#222" stroke-width="1.5" />
+  <circle cx="330" cy="312" r="8" fill="#2E9E5B" stroke="#222" stroke-width="1.5" />
+  <path d="M430 322 A40 40 0 0 1 510 322 Z" fill="#ffffff" stroke="#222" stroke-width="1.5" />
+  <line x1="470" y1="322" x2="490" y2="290" stroke="#B8431F" stroke-width="3" stroke-linecap="round" />
+  <circle cx="470" cy="322" r="4" fill="#222" />
+
+  <g text-anchor="middle" fill="#1B2236">
+    <text x="190" y="240" font-size="14" font-weight="bold">Microphone</text>
+    <text x="190" y="257" font-size="13" fill="#4A5568">hears the room</text>
+    <text x="330" y="240" font-size="14" font-weight="bold">Knob</text>
+    <text x="330" y="257" font-size="13" fill="#4A5568">sets sensitivity</text>
+    <text x="470" y="240" font-size="14" font-weight="bold">Button</text>
+    <text x="470" y="257" font-size="13" fill="#4A5568">changes effect</text>
+    <text x="190" y="362" font-size="14" font-weight="bold" fill="#B8431F">ON/OFF switch</text>
+    <text x="190" y="379" font-size="13" fill="#4A5568">turns it on or off</text>
+    <text x="330" y="362" font-size="14" font-weight="bold">Power light</text>
+    <text x="330" y="379" font-size="13" fill="#4A5568">glows when ON</text>
+    <text x="470" y="362" font-size="14" font-weight="bold">Needle</text>
+    <text x="470" y="379" font-size="13" fill="#4A5568">= loudness</text>
+  </g>
+
+  <!-- cable from the control box to the strip -->
+  <path d="M160 400 L160 520 Q160 532 172 532 L192 532" fill="none" stroke="#222" stroke-width="3" />
+  <text x="176" y="462" font-size="14" fill="#4A5568">cable: 5 V, ground,</text>
+  <text x="176" y="479" font-size="14" fill="#4A5568">and data</text>
+
+  <!-- separate LED strip -->
+  <rect x="190" y="516" width="32" height="32" rx="4" fill="#f4f4f4" stroke="#222" stroke-width="1.5" />
+  <rect x="222" y="496" width="818" height="72" rx="20" fill="#ffffff" stroke="#222" stroke-width="2" />
+  <g>
+    <circle cx="252.0" cy="532" r="22" fill="rgb(38,38,255)" opacity=".35" filter="url(#blur)" />
+    <circle cx="302.5" cy="532" r="22" fill="rgb(38,96,255)" opacity=".35" filter="url(#blur)" />
+    <circle cx="353.0" cy="532" r="22" fill="rgb(38,154,255)" opacity=".35" filter="url(#blur)" />
+    <circle cx="403.5" cy="532" r="22" fill="rgb(38,212,255)" opacity=".35" filter="url(#blur)" />
+    <circle cx="454.0" cy="532" r="22" fill="rgb(38,255,241)" opacity=".35" filter="url(#blur)" />
+    <circle cx="504.5" cy="532" r="22" fill="rgb(38,255,183)" opacity=".35" filter="url(#blur)" />
+    <circle cx="555.0" cy="532" r="22" fill="rgb(38,255,125)" opacity=".35" filter="url(#blur)" />
+    <circle cx="605.5" cy="532" r="22" fill="rgb(38,255,67)" opacity=".35" filter="url(#blur)" />
+    <circle cx="656.0" cy="532" r="22" fill="rgb(67,255,38)" opacity=".35" filter="url(#blur)" />
+    <circle cx="706.5" cy="532" r="22" fill="rgb(125,255,38)" opacity=".35" filter="url(#blur)" />
+    <circle cx="757.0" cy="532" r="22" fill="rgb(183,255,38)" opacity=".35" filter="url(#blur)" />
+    <circle cx="807.5" cy="532" r="22" fill="rgb(241,255,38)" opacity=".35" filter="url(#blur)" />
+    <circle cx="858.0" cy="532" r="22" fill="rgb(255,212,38)" opacity=".35" filter="url(#blur)" />
+    <circle cx="908.5" cy="532" r="22" fill="rgb(255,154,38)" opacity=".35" filter="url(#blur)" />
+    <circle cx="959.0" cy="532" r="22" fill="rgb(255,96,38)" opacity=".35" filter="url(#blur)" />
+    <circle cx="1009.5" cy="532" r="22" fill="rgb(255,38,38)" opacity=".35" filter="url(#blur)" />
+    <circle cx="252.0" cy="532" r="12" fill="rgb(38,38,255)" stroke="#555" stroke-width="1" />
+    <circle cx="302.5" cy="532" r="12" fill="rgb(38,96,255)" stroke="#555" stroke-width="1" />
+    <circle cx="353.0" cy="532" r="12" fill="rgb(38,154,255)" stroke="#555" stroke-width="1" />
+    <circle cx="403.5" cy="532" r="12" fill="rgb(38,212,255)" stroke="#555" stroke-width="1" />
+    <circle cx="454.0" cy="532" r="12" fill="rgb(38,255,241)" stroke="#555" stroke-width="1" />
+    <circle cx="504.5" cy="532" r="12" fill="rgb(38,255,183)" stroke="#555" stroke-width="1" />
+    <circle cx="555.0" cy="532" r="12" fill="rgb(38,255,125)" stroke="#555" stroke-width="1" />
+    <circle cx="605.5" cy="532" r="12" fill="rgb(38,255,67)" stroke="#555" stroke-width="1" />
+    <circle cx="656.0" cy="532" r="12" fill="rgb(67,255,38)" stroke="#555" stroke-width="1" />
+    <circle cx="706.5" cy="532" r="12" fill="rgb(125,255,38)" stroke="#555" stroke-width="1" />
+    <circle cx="757.0" cy="532" r="12" fill="rgb(183,255,38)" stroke="#555" stroke-width="1" />
+    <circle cx="807.5" cy="532" r="12" fill="rgb(241,255,38)" stroke="#555" stroke-width="1" />
+    <circle cx="858.0" cy="532" r="12" fill="rgb(255,212,38)" stroke="#555" stroke-width="1" />
+    <circle cx="908.5" cy="532" r="12" fill="rgb(255,154,38)" stroke="#555" stroke-width="1" />
+    <circle cx="959.0" cy="532" r="12" fill="rgb(255,96,38)" stroke="#555" stroke-width="1" />
+    <circle cx="1009.5" cy="532" r="12" fill="rgb(255,38,38)" stroke="#555" stroke-width="1" />
+  </g>
+  <text x="630" y="598" text-anchor="middle" font-size="16" font-weight="bold" fill="#1B2236">Separate LED strip</text>
+  <text x="630" y="618" text-anchor="middle" font-size="14" fill="#4A5568">16 LEDs behind a frosted diffuser, placed wherever you like: a shelf, a desk edge or a wall</text>
+
+  <!-- ON / OFF panels -->
+  <text x="620" y="144" font-size="20" font-weight="bold" fill="#B8431F">ON/OFF control</text>
+  <g>
+    <rect x="620" y="164" width="300" height="36" rx="10" fill="#fafafa" stroke="#222" stroke-width="1.5" />
+    <circle cx="640.0" cy="182" r="6" fill="rgb(38,38,255)" stroke="#555" stroke-width=".8" />
+    <circle cx="657.3" cy="182" r="6" fill="rgb(38,96,255)" stroke="#555" stroke-width=".8" />
+    <circle cx="674.6" cy="182" r="6" fill="rgb(38,154,255)" stroke="#555" stroke-width=".8" />
+    <circle cx="691.9" cy="182" r="6" fill="rgb(38,212,255)" stroke="#555" stroke-width=".8" />
+    <circle cx="709.2" cy="182" r="6" fill="rgb(38,255,241)" stroke="#555" stroke-width=".8" />
+    <circle cx="726.5" cy="182" r="6" fill="rgb(38,255,183)" stroke="#555" stroke-width=".8" />
+    <circle cx="743.8" cy="182" r="6" fill="rgb(38,255,125)" stroke="#555" stroke-width=".8" />
+    <circle cx="761.1" cy="182" r="6" fill="rgb(38,255,67)" stroke="#555" stroke-width=".8" />
+    <circle cx="778.4" cy="182" r="6" fill="rgb(67,255,38)" stroke="#555" stroke-width=".8" />
+    <circle cx="795.7" cy="182" r="6" fill="rgb(125,255,38)" stroke="#555" stroke-width=".8" />
+    <circle cx="813.0" cy="182" r="6" fill="rgb(183,255,38)" stroke="#555" stroke-width=".8" />
+    <circle cx="830.3" cy="182" r="6" fill="rgb(241,255,38)" stroke="#555" stroke-width=".8" />
+    <circle cx="847.6" cy="182" r="6" fill="rgb(255,212,38)" stroke="#555" stroke-width=".8" />
+    <circle cx="864.9" cy="182" r="6" fill="rgb(255,154,38)" stroke="#555" stroke-width=".8" />
+    <circle cx="882.2" cy="182" r="6" fill="rgb(255,96,38)" stroke="#555" stroke-width=".8" />
+    <circle cx="899.5" cy="182" r="6" fill="rgb(255,38,38)" stroke="#555" stroke-width=".8" />
+    <rect x="620" y="212" width="60" height="30" rx="15" fill="#2E9E5B" stroke="#222" stroke-width="1.5" /><circle cx="663" cy="227" r="12" fill="#ffffff" stroke="#222" stroke-width="1.5" />
+    <text x="696" y="233" font-size="16" fill="#1B2236"><tspan font-weight="bold">ON:</tspan> listens and lights up</text>
+  </g>
+  <g>
+    <rect x="620" y="272" width="300" height="36" rx="10" fill="#fafafa" stroke="#222" stroke-width="1.5" />
+    <circle cx="640.0" cy="290" r="6" fill="#d9d9d9" stroke="#999" stroke-width=".8" />
+    <circle cx="657.3" cy="290" r="6" fill="#d9d9d9" stroke="#999" stroke-width=".8" />
+    <circle cx="674.6" cy="290" r="6" fill="#d9d9d9" stroke="#999" stroke-width=".8" />
+    <circle cx="691.9" cy="290" r="6" fill="#d9d9d9" stroke="#999" stroke-width=".8" />
+    <circle cx="709.2" cy="290" r="6" fill="#d9d9d9" stroke="#999" stroke-width=".8" />
+    <circle cx="726.5" cy="290" r="6" fill="#d9d9d9" stroke="#999" stroke-width=".8" />
+    <circle cx="743.8" cy="290" r="6" fill="#d9d9d9" stroke="#999" stroke-width=".8" />
+    <circle cx="761.1" cy="290" r="6" fill="#d9d9d9" stroke="#999" stroke-width=".8" />
+    <circle cx="778.4" cy="290" r="6" fill="#d9d9d9" stroke="#999" stroke-width=".8" />
+    <circle cx="795.7" cy="290" r="6" fill="#d9d9d9" stroke="#999" stroke-width=".8" />
+    <circle cx="813.0" cy="290" r="6" fill="#d9d9d9" stroke="#999" stroke-width=".8" />
+    <circle cx="830.3" cy="290" r="6" fill="#d9d9d9" stroke="#999" stroke-width=".8" />
+    <circle cx="847.6" cy="290" r="6" fill="#d9d9d9" stroke="#999" stroke-width=".8" />
+    <circle cx="864.9" cy="290" r="6" fill="#d9d9d9" stroke="#999" stroke-width=".8" />
+    <circle cx="882.2" cy="290" r="6" fill="#d9d9d9" stroke="#999" stroke-width=".8" />
+    <circle cx="899.5" cy="290" r="6" fill="#d9d9d9" stroke="#999" stroke-width=".8" />
+    <rect x="620" y="320" width="60" height="30" rx="15" fill="#bdbdbd" stroke="#222" stroke-width="1.5" /><circle cx="637" cy="335" r="12" fill="#ffffff" stroke="#222" stroke-width="1.5" />
+    <text x="696" y="341" font-size="16" fill="#1B2236"><tspan font-weight="bold">OFF:</tspan> strip and needle go dark</text>
+  </g>
+  <text x="620" y="398" font-size="16" font-weight="bold" fill="#1B2236">Other ways to switch</text>
+  <text x="620" y="422" font-size="16" fill="#4A5568">Say &#8220;off&#8221; (voice goal), or clap once</text>
+  <text x="620" y="444" font-size="16" fill="#4A5568">(fallback) to toggle it.</text>
+</svg>
+  </div>
+</div>
+<script>
+  // Scale the 2420 x 1360 slide to fit the window, keeping 16:9.
+  (function () {
+    var stage = document.getElementById("stage");
+    function fit() {
+      var s = Math.min(window.innerWidth / 2420, window.innerHeight / 1360);
+      stage.style.transform = "scale(" + s + ")";
+      stage.style.margin = (-(1360 * (1 - s)) / 2) + "px " + (-(2420 * (1 - s)) / 2) + "px";
+    }
+    window.addEventListener("resize", fit);
+    fit();
+  })();
+</script>
+</body>
+</html>
