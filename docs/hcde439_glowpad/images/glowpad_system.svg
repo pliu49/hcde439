@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" width="1000" height="470" font-family="Helvetica, Arial, sans-serif">
+<title>GlowPad system diagram: one controller and one firmware, two modes</title>
+<rect width="1000" height="470" fill="#fff"/>
+<text x="500" y="34" text-anchor="middle" font-size="20" font-weight="bold" fill="#111">GlowPad: one controller, one firmware, two modes</text>
+<rect x="30" y="80" width="250" height="300" rx="14" fill="#efeafb" stroke="#6e56b8" stroke-width="2.5"/>
+<text x="155" y="118" text-anchor="middle" font-size="24" font-weight="bold" fill="#1a1f2e">GlowPad</text>
+<text x="155" y="144" text-anchor="middle" font-size="15" fill="#475569">Arduino Uno R3 + glowpad.ino</text>
+<text x="155" y="186" text-anchor="middle" font-size="16" fill="#111">IN: joystick X, Y (A0, A1)</text>
+<text x="155" y="210" text-anchor="middle" font-size="16" fill="#111">joystick press (D2)</text>
+<text x="155" y="234" text-anchor="middle" font-size="16" fill="#111">knob (A2)</text>
+<text x="155" y="280" text-anchor="middle" font-size="16" fill="#6e56b8">OUT: RGB LED (D9, D10, D5)</text>
+<text x="155" y="304" text-anchor="middle" font-size="16" fill="#6e56b8">buzzer (D8)</text>
+<text x="155" y="350" text-anchor="middle" font-size="13" fill="#475569">senses, reports, obeys</text>
+<rect x="560" y="60" width="410" height="160" rx="14" fill="#1c1410"/>
+<text x="585" y="96" font-size="22" font-weight="bold" fill="#ffb347">Play mode (Chrome, p5.js)</text>
+<text x="585" y="134" font-size="18" fill="#f2ebe3">Glow Ninja: flick the stick to slice fruit</text>
+<text x="585" y="162" font-size="18" fill="#f2ebe3">knob = difficulty, press = start / slow motion</text>
+<text x="585" y="190" font-size="18" fill="#f2ebe3">LED = fruit color, buzzer = fruit note</text>
+<rect x="560" y="250" width="410" height="140" rx="14" fill="#1a1f2e"/>
+<text x="585" y="286" font-size="22" font-weight="bold" fill="#9fd0ff">Control mode (Terminal, Python)</text>
+<text x="585" y="320" font-size="16" fill="#e6e3f2">joystick_mouse.py moves and clicks the real cursor</text>
+<text x="585" y="348" font-size="16" fill="#e6e3f2">for a Mac mini with no mouse; knob = speed</text>
+<path d="M280 190 C420 190 420 140 552 140" fill="none" stroke="#6e56b8" stroke-width="3.5"/>
+<polygon points="560,140 546,132 546,148" fill="#6e56b8"/>
+<path d="M280 270 C420 270 420 320 552 320" fill="none" stroke="#6e56b8" stroke-width="3.5"/>
+<polygon points="560,320 546,312 546,328" fill="#6e56b8"/>
+<text x="420" y="236" text-anchor="middle" font-size="14" fill="#6e56b8">USB serial, 115200 baud</text>
+<text x="500" y="428" text-anchor="middle" font-size="16" fill="#6e56b8">&#8594; GlowPad sends "x,y,presses,knob" 50 times a second, e.g. 514,520,3,700</text>
+<text x="500" y="454" text-anchor="middle" font-size="16" fill="#c2410c">&#8592; both modes send back "C r,g,b" (LED color) and "T hz,ms" (beep)</text>
+</svg>

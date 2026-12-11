@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GlowPad: A Universal Controller</title>
+  <style>
+    :root { --ink:#1e293b; --muted:#475569; --line:#e2e8f0; --accent:#b45309; --bg:#ffffff; --panel:#f8fafc; --todo:#fef3c7; --todo-line:#d97706; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color:var(--ink); background:var(--bg); line-height:1.6; }
+    main { max-width: 860px; margin: 0 auto; padding: 24px 20px 80px; }
+    nav a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    nav a:hover { text-decoration: underline; }
+    h1 { font-size: 2rem; margin: 18px 0 4px; line-height: 1.2; }
+    h2 { font-size: 1.4rem; margin: 48px 0 8px; padding-top: 16px; border-top: 1px solid var(--line); }
+    h3 { font-size: 1.1rem; margin: 28px 0 6px; }
+    .lede { color: var(--muted); font-size: 1.05rem; margin-top: 0; }
+    figure { margin: 18px 0; padding: 0; }
+    figure img, figure video { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; display: block; }
+    figcaption { font-size: .93rem; color: var(--muted); margin-top: 8px; }
+    table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: .95rem; }
+    th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: var(--panel); }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 16px; border-radius: 8px; overflow-x: auto; font-size: .85rem; line-height: 1.5; }
+    pre.plain { background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em; }
+    .calc { background: var(--panel); border-left: 4px solid var(--accent); padding: 10px 16px; margin: 12px 0; border-radius: 0 6px 6px 0; }
+    .calc p { margin: 4px 0; }
+    .todo { background: var(--todo); border: 2px dashed var(--todo-line); border-radius: 8px; padding: 14px 16px; margin: 14px 0; color: #78350f; }
+    .todo strong { display: block; margin-bottom: 4px; }
+    ul.parts { padding-left: 20px; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .grid figure { margin: 0; }
+    .toc { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 18px; }
+    .toc ol { margin: 6px 0; }
+    .todo code { overflow-wrap: anywhere; }
+    @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } table { display: block; overflow-x: auto; } }
+  </style>
+</head>
+<body>
+<main>
+  <nav><a href="../index.html">&larr; Home</a></nav>
+  <h1>GlowPad: A Universal Controller</h1>
+  <p class="lede">One glowing one-hand controller that plays a game in the browser and drives a real computer&rsquo;s cursor. A joystick, a knob, an RGB LED and a buzzer on an Arduino Uno; both modes talk to the same firmware over USB.</p>
+
+  <div class="toc"><strong>On this page</strong>
+    <ul>
+      <li><a href="#demo">Demo video</a></li>
+      <li><a href="#overview">1. Project overview</a>: what it is, how it works, why I built it</li>
+      <li><a href="#tech">2. Technical implementation</a>: BoM, schematic, wiring, calculations, code, setup, notes</li>
+      <li><a href="#process">3. My process</a>: the idea, my approach, lessons learned</li>
+    </ul>
+  </div>
+
+  <h2 id="demo">Demo video</h2>
+  <div class="grid">
+    <figure>
+      <video src="images/glowpad_play.mp4" poster="images/glowpad_play_poster.jpg" controls playsinline preload="metadata" width="420"></video>
+      <figcaption><strong>Play mode:</strong> Glow Ninja in Chrome. The knob sets the difficulty (shown on screen in volts), flicking the stick slices fruit, and the LED in the box flashes each fruit&rsquo;s color.</figcaption>
+    </figure>
+    <figure>
+      <video src="images/glowpad_control.mp4" poster="images/glowpad_control_poster.jpg" controls playsinline preload="metadata" width="420"></video>
+      <figcaption><strong>Control mode:</strong> with <code>joystick_mouse.py</code> running in Terminal, the joystick on the side of the box moves and clicks the Mac&rsquo;s real cursor in System Settings.</figcaption>
+    </figure>
+  </div>
+
+  <h2 id="overview">1. Project overview</h2>
+  <h3>What is the device?</h3>
+  <p><strong>GlowPad is a glowing one-hand controller that helps people play games and control computers that have no mouse or screen of their own, like a Mac mini.</strong> It responds to joystick pushes, presses and a knob, and answers every action with a color on its RGB LED and a sound on its buzzer, so you can feel what happened without looking at the screen.</p>
+  <p>It has two modes:</p>
+  <ul>
+    <li><strong>Play mode</strong> (in Chrome): <a href="play/glow-ninja/index.html">Glow Ninja</a>, a fruit-slicing game: flick the stick to slice, the knob sets the difficulty, and each fruit flashes its own color on the LED and plays its own note on the buzzer.</li>
+    <li><strong>Control mode</strong> (in Terminal): <a href="code/joystick_mouse.py">joystick_mouse.py</a> turns GlowPad into a mouse for the whole computer: push to move, press to click, knob for speed; each click flashes white and beeps.</li>
+  </ul>
+  <figure>
+    <img src="images/play_ninja.png" alt="Glow Ninja: a glowing blade trail cuts through fruit, leaving halves and juice, with a 3 fruit combo message, a bomb, the score and the LED color readout.">
+    <figcaption>Glow Ninja: a combo of three slices. The circle at the bottom right previews the color sent to the real LED.</figcaption>
+  </figure>
+
+  <h3>How does it work?</h3>
+  <figure>
+    <img src="images/glowpad_system.png" alt="System diagram: the GlowPad controller, an Arduino Uno with glowpad.ino, sends joystick, press and knob readings over USB serial at 115200 baud to either Glow Ninja in Chrome or Control mode in Terminal; every app sends LED colors and beeps back.">
+  </figure>
+
+  <h3>Why did I build it?</h3>
+  <p>A Mac mini, a home server, a kiosk or a machine in a server rack has no screen, keyboard or trackpad of its own. When something goes wrong, people wheel over a monitor and keyboard (a &ldquo;crash cart&rdquo;) or rely on status lights and beep codes. I wanted to explore a small physical controller that both <strong>gives input</strong> (a joystick and a knob) and <strong>gives feedback without a screen</strong> (light color and sound). A game was the fastest way to test whether that feedback feels good; the mouse mode shows where it could go.</p>
+
+  <h2 id="tech">2. Technical implementation</h2>
+
+  <h3>2.1 Bill of materials</h3>
+  <table>
+    <tr><th>Part</th><th class="num">Qty</th><th>Notes</th></tr>
+    <tr><td>Arduino Uno R3 (I used an Elegoo Uno R3) + USB A-to-B cable</td><td class="num">1</td><td>A data cable, not charge-only.</td></tr>
+    <tr><td>Analog joystick module (VRx, VRy, SW, +5V, GND)</td><td class="num">1</td><td>Two 10 k&Omega; potentiometers and a push switch inside.</td></tr>
+    <tr><td>10 k&Omega; rotary potentiometer (knob)</td><td class="num">1</td><td>Linear taper.</td></tr>
+    <tr><td>RGB LED, 5 mm, <strong>common cathode</strong></td><td class="num">1</td><td>Longest leg goes to GND. A common-anode LED would show inverted colors.</td></tr>
+    <tr><td>Passive buzzer</td><td class="num">1</td><td>The kind with no sticker; an active buzzer can&rsquo;t play notes.</td></tr>
+    <tr><td>220 &Omega; resistor (red-red-brown)</td><td class="num">4</td><td>Three for the LED colors, one for the buzzer.</td></tr>
+    <tr><td>Breadboard (full or half size)</td><td class="num">1</td><td>Check whether its power rails are split in the middle.</td></tr>
+    <tr><td>Jumper wires</td></tr>
+    <tr><td>Computer with Chrome or Edge</td><td class="num">1</td><td>Play mode uses Web Serial, which Safari and Firefox don&rsquo;t have.</td></tr>
+    <tr><td>Python 3 with <code>pyserial</code> and <code>pyautogui</code></td><td class="num">&ndash;</td><td>Control mode only: <code>python3 -m pip install pyserial pyautogui</code>.</td></tr>
+    <tr><td><em>Optional, louder buzzer:</em> PN2222 NPN transistor, 1 k&Omega;, 47 &Omega;, 1N4007 diode</td><td class="num">1 each</td><td>See Notes 2.7.</td></tr>
+    <tr><td><em>Optional, enclosure:</em> small box, half a ping-pong ball as an LED diffuser</td><td class="num">1</td><td>Holes for the stick, knob shaft, LED and buzzer; USB cable out the side.</td></tr>
+  </table>
+
+  <h3>2.2 Circuit schematic</h3>
+  <figure>
+    <img src="images/glowpad_schematic.png" alt="Schematic: a joystick module with VRx to A0, VRy to A1 and SW to D2; a 10 kilohm potentiometer between 5 V and ground with its wiper on A2; pins D9, D10 and D5 each through a 220 ohm resistor to the red, green and blue legs of a common-cathode RGB LED whose common leg goes to ground; pin D8 through a 220 ohm resistor to a passive buzzer whose other leg goes to ground.">
+</figure>
+
+  <h3>2.3 Wiring</h3>
+  <figure>
+    <img src="images/glowpad_breadboard.png" alt="Breadboard layout: RGB LED in d10 to d13 with 220 ohm resistors in columns 10, 12 and 13; passive buzzer in d18 and d21 with a 220 ohm resistor in column 18; potentiometer in h25 to h27; the Uno's 5V and GND on the bottom rails; the joystick wired to the rails and to A0, A1 and D2.">
+</figure>
+  <table>
+    <tr><th>Part</th><th>Arduino pin</th><th>Why</th></tr>
+    <tr><td>Joystick VRx / VRy</td><td>A0 / A1</td><td>Analog inputs read 0&ndash;5 V as 0&ndash;1023.</td></tr>
+    <tr><td>Joystick SW</td><td>D2</td><td>Digital input with the internal pull-up.</td></tr>
+    <tr><td>Knob middle leg (outer legs to 5V and GND)</td><td>A2</td><td>Analog input.</td></tr>
+    <tr><td>LED red / green / blue (each via 220 &Omega;), longest leg to GND</td><td>D9 / D10 / D5</td><td>PWM pins (~) that <code>tone()</code> doesn&rsquo;t disturb.</td></tr>
+    <tr><td>Buzzer + leg (via 220 &Omega;), other leg to GND</td><td>D8</td><td>Any digital pin works with <code>tone()</code>.</td></tr>
+  </table>
+  <p><strong>Step by step:</strong></p>
+  <ol>
+    <li><strong>Unplug the USB cable.</strong> Always wire with the power off.</li>
+    <li><strong>Power rails.</strong> W5: Uno GND &rarr; bottom &minus; rail. W6: Uno 5V &rarr; bottom + rail. <em>Long breadboards often split each rail in the middle; bridge the gap with a short wire on both rails, or wire the joystick straight to the Uno.</em></li>
+    <li><strong>RGB LED in d10&ndash;d13.</strong> Legs in order R, K (longest, common cathode) in d11, G, B. W7: e11 &rarr; &minus; rail.</li>
+    <li><strong>Three 220 &Omega; resistors (red-red-brown).</strong> From e to g in columns 10, 12, 13, crossing the center gap. W1: D9 &rarr; j10 (red), W2: D10 &rarr; j12 (green), W3: <strong>D5</strong> &rarr; j13 (blue).</li>
+    <li><strong>Passive buzzer.</strong> The buzzer <em>without</em> a sticker. + leg in d18, other leg in d21. Fourth 220 &Omega; from e18 to g18. W4: D8 &rarr; j18. W8: e21 &rarr; &minus; rail.</li>
+    <li><strong>Knob (10 k&Omega; potentiometer).</strong> Legs in h25, h26, h27. W9: j25 &rarr; + rail, W10: j27 &rarr; &minus; rail, W11: j26 (middle) &rarr; A2.</li>
+    <li><strong>Joystick module.</strong> Female-to-male jumpers. W12: + rail &rarr; +5V, W13: &minus; rail &rarr; GND, W14: A0 &rarr; VRx, W15: A1 &rarr; VRy, W16: D2 &rarr; SW.</li>
+    <li><strong>Upload and check.</strong> Upload <code>glowpad.ino</code>, open the Serial Monitor at 115200 baud: at rest you should see lines like <code>514,520,0,700</code>. Push the stick and turn the knob: the numbers change. Close the Serial Monitor before using any app.</li>
+  </ol>
+  <figure>
+    <img src="images/glowpad_circuit.jpg" alt="My GlowPad: the breadboard circuit inside a small cardboard box with the joystick sticking out of the side, in front of a MacBook whose screen shows macOS display settings and a Terminal window running joystick_mouse.py.">
+    <figcaption><strong>Figure 4.</strong> My GlowPad in its cardboard box: the joystick comes out of the side so it can be held in one hand, and the circuit of Figure 3 sits inside. Behind it, the Terminal shows <code>joystick_mouse.py</code> calibrated (&ldquo;Ready: push to move, press the stick to click&rdquo;) after I fixed the joystick&rsquo;s ground wire.</figcaption>
+  </figure>
+
+  <h3>2.4 Calculations</h3>
+  <div class="calc">
+    <p><strong>Stick and knob &rarr; <code>analogRead()</code>:</strong> <code>reading = V &times; 1023 / 5</code>. 0 V &rarr; 0, 5 V &rarr; 1023; my joystick rests at about 2.5 V &rarr; 514, 520.</p>
+    <p><strong>Dead zone:</strong> pushes under 12 % of the travel (&plusmn;61 counts, &plusmn;0.30 V) count as zero, so a resting stick never drifts the cursor.</p>
+    <p><strong>Knob:</strong> <code>k = reading / 1023</code>. Glow Ninja: difficulty <code>= k</code>; time between throws <code>= 1600 &minus; 1000k</code> ms and bomb chance <code>= 8 + 14k</code> % (knob at 3.42 V reads 700, k = 0.68: a throw every 916 ms, 17.6 % bombs). Control mode: cursor speed <code>= 2 + 28k</code> px per reading &times; 50 readings/s = 100 to 1500 px/s. The knob draws <code>5 V / 10 k&Omega; = 0.5 mA</code>.</p>
+    <p><strong>LED resistors:</strong> red <code>(5 &minus; 2.0) / 220 = 13.6 mA</code>; green and blue <code>(5 &minus; 3.0) / 220 = 9.1 mA</code>, all under the 20 mA recommended per pin. Brightness <code>= analogWrite value / 255</code> (PWM duty cycle).</p>
+    <p><strong>Buzzer resistor:</strong> even with no resistance in the buzzer, <code>5 V / 220 &Omega; = 23 mA</code> peak, under the 40 mA pin maximum; <code>tone()</code> is HIGH half the time, so about 11 mA on average.</p>
+    <p><strong>Serial speed:</strong> one report like <code>1023,1023,255,1023</code> plus the line ending is up to 20 bytes; 50 per second is about 1000 bytes/s. At 9600 baud only about 960 bytes/s fit (10 bits per byte), so GlowPad uses 115200 baud (about 11 500 bytes/s).</p>
+    <p><strong>Loud range:</strong> my passive buzzer is quiet below about 1000 Hz. Glow Ninja moves its notes into 1800&ndash;3600 Hz on a log scale, keeping their order: <code>hz' = 1800 &times; 2^t</code>, where <code>t</code> is how far the note sits between the game&rsquo;s lowest and highest note, measured in octaves.</p>
+  </div>
+
+  <h3>2.5 Code</h3>
+
+  <table>
+    <tr><th>Direction</th><th>Message</th><th>Example</th></tr>
+    <tr><td>GlowPad &rarr; computer, every 20 ms</td><td><code>x,y,presses,knob</code></td><td><code>514,520,3,700</code></td></tr>
+    <tr><td>Computer &rarr; GlowPad: LED</td><td><code>C r,g,b</code></td><td><code>C 255,0,0</code> (red)</td></tr>
+    <tr><td>Computer &rarr; GlowPad: buzzer</td><td><code>T hz,ms</code></td><td><code>T 2722,90</code></td></tr>
+  </table>
+  <p>The press is sent as a running <em>count</em>, not &ldquo;down/up&rdquo;, so a quick press can&rsquo;t be lost between two reports; an app counts a press when the number changes.</p>
+  <table>
+    <tr><th>File</th><th>Runs on</th><th>What it does</th></tr>
+    <tr><td><a href="code/glowpad/glowpad.ino">code/glowpad/glowpad.ino</a></td><td>Arduino</td><td>Firmware (below).</td></tr>
+    <tr><td><a href="play/glow-ninja/index.js">play/glow-ninja/</a></td><td>Chrome</td><td>Glow Ninja, p5.js + p5.webserial.</td></tr>
+    <tr><td><a href="code/joystick_mouse.py">code/joystick_mouse.py</a></td><td>Terminal</td><td>Control mode (below).</td></tr>
+  </table>
+  <h4>Firmware: glowpad.ino</h4>
+  <pre><code>
+// Analog pin wired to the joystick&#x27;s VRx pin (left/right)
+const int JOY_X_PIN = A0;
+// Analog pin wired to the joystick&#x27;s VRy pin (up/down)
+const int JOY_Y_PIN = A1;
+// Digital pin wired to the joystick&#x27;s SW pin (pressing the stick down)
+const int JOY_SW_PIN = 2;
+// Analog pin wired to the potentiometer&#x27;s middle (wiper) pin, which sets the difficulty
+const int POT_PIN = A2;
+// PWM pin wired through a 220 ohm resistor to the LED&#x27;s red leg
+const int RED_PIN = 9;
+// PWM pin wired through a 220 ohm resistor to the LED&#x27;s green leg
+const int GREEN_PIN = 10;
+// PWM pin wired through a 220 ohm resistor to the LED&#x27;s blue leg (moved from D11: tone() takes over D11&#x27;s timer)
+const int BLUE_PIN = 5;
+// Pin wired through a 220 ohm resistor to the passive buzzer
+const int BUZZER_PIN = 8;
+// Send the inputs to the page every 20 ms, which is 50 times per second
+const unsigned long REPORT_MS = 20;
+// Ignore the button for 200 ms after a press so contact bounce counts as one press
+const unsigned long DEBOUNCE_MS = 200;
+
+// Time the last report was sent
+unsigned long lastReportMs = 0;
+// Number of button presses so far; it wraps from 255 to 0, and the page only looks for a change
+byte pressCount = 0;
+// Whether the button was down at the last check, to find the moment it is pressed
+bool wasDown = false;
+// Time of the last counted press, for the debounce
+unsigned long lastPressMs = 0;
+// Letter of the command being received: &#x27;C&#x27; for an LED color, &#x27;T&#x27; for a buzzer tone, 0 for none
+char command = 0;
+// Numbers of the command being received (up to three)
+long numbers[3] = {0, 0, 0};
+// Which number of the command is being received now
+int field = 0;
+// The number being built up digit by digit
+long value = 0;
+
+// setup() runs once when the Arduino powers up or resets (opening the port from the page also resets it)
+void setup() {
+  // Start serial at 115200 bits per second, the same speed the page uses
+  Serial.begin(115200);
+  // Turn on the built-in pull-up resistor: the pin reads HIGH until the pressed button connects it to GND
+  pinMode(JOY_SW_PIN, INPUT_PULLUP);
+  // Make the red pin an output so it can drive the LED
+  pinMode(RED_PIN, OUTPUT);
+  // Make the green pin an output
+  pinMode(GREEN_PIN, OUTPUT);
+  // Make the blue pin an output
+  pinMode(BLUE_PIN, OUTPUT);
+  // Make the buzzer pin an output so tone() can drive it
+  pinMode(BUZZER_PIN, OUTPUT);
+}
+
+// loop() runs over and over forever
+void loop() {
+  // Read any commands the page has sent and act on them
+  readCommands();
+  // Count a new joystick button press
+  checkButton();
+  // Send the inputs to the page every 20 ms
+  report();
+}
+
+// Reads lines like &quot;C 255,120,0&quot; (LED color) or &quot;T 523,80&quot; (tone in Hz for 80 ms) one character at a time
+void readCommands() {
+  // Handle every character that has arrived
+  while (Serial.available() &gt; 0) {
+    // Take the next character
+    char c = Serial.read();
+    // A letter starts a new command
+    if (c == &#x27;C&#x27; || c == &#x27;T&#x27;) {
+      // Remember which command it is
+      command = c;
+      // Start at the first number
+      field = 0;
+      // Start that number at 0
+      value = 0;
+    // A digit adds to the current number
+    } else if (c &gt;= &#x27;0&#x27; &amp;&amp; c &lt;= &#x27;9&#x27;) {
+      // Shift the number one place left and add the new digit, e.g. 52 then &#x27;3&#x27; gives 523
+      value = value * 10 + (c - &#x27;0&#x27;);
+      // Cap the number so a garbled line cannot overflow it
+      if (value &gt; 100000) value = 100000;
+    // A comma ends a number
+    } else if (c == &#x27;,&#x27;) {
+      // Store the number if there is room for it
+      if (field &lt; 3) numbers[field] = value;
+      // Move to the next number
+      field++;
+      // Start the next number at 0
+      value = 0;
+    // A newline ends the command
+    } else if (c == &#x27;\n&#x27;) {
+      // Store the last number if there is room for it
+      if (field &lt; 3) numbers[field] = value;
+      // Carry out the command with the count of numbers it had
+      runCommand(field + 1);
+      // Wait for the next command letter
+      command = 0;
+      // Start at the first number again
+      field = 0;
+      // Start that number at 0
+      value = 0;
+    }
+  }
+}
+
+// Carries out a complete command; count is how many numbers it had
+void runCommand(int count) {
+  // &quot;C r,g,b&quot;: set the LED color
+  if (command == &#x27;C&#x27; &amp;&amp; count == 3) {
+    // Red brightness, 0 (off) to 255 (fully on)
+    analogWrite(RED_PIN, constrain(numbers[0], 0, 255));
+    // Green brightness
+    analogWrite(GREEN_PIN, constrain(numbers[1], 0, 255));
+    // Blue brightness
+    analogWrite(BLUE_PIN, constrain(numbers[2], 0, 255));
+  }
+  // &quot;T hz,ms&quot;: play a note on the buzzer
+  if (command == &#x27;T&#x27; &amp;&amp; count == 2) {
+    // Play the pitch for the given time; tone() keeps running in the background, so the loop does not wait
+    tone(BUZZER_PIN, constrain(numbers[0], 31, 5000), constrain(numbers[1], 1, 2000));
+  }
+}
+
+// Counts one press each time the button goes from up to down
+void checkButton() {
+  // The pin reads LOW while the stick is pressed, because the button connects it to GND
+  bool down = digitalRead(JOY_SW_PIN) == LOW;
+  // Count only the moment of pressing, and only if 200 ms have passed since the last press
+  if (down &amp;&amp; !wasDown &amp;&amp; millis() - lastPressMs &gt; DEBOUNCE_MS) {
+    // Add one press
+    pressCount++;
+    // Remember when it happened
+    lastPressMs = millis();
+  }
+  // Remember the state for the next check
+  wasDown = down;
+}
+
+// Sends one line &quot;x,y,presses,knob&quot;, e.g. &quot;512,498,3,700&quot;, to the page
+void report() {
+  // Wait until 20 ms have passed since the last line
+  if (millis() - lastReportMs &lt; REPORT_MS) return;
+  // Remember when this line is sent
+  lastReportMs = millis();
+  // X position: 0 to 1023, about 512 when the stick is let go
+  Serial.print(analogRead(JOY_X_PIN));
+  // Comma between numbers
+  Serial.print(&#x27;,&#x27;);
+  // Y position, same range
+  Serial.print(analogRead(JOY_Y_PIN));
+  // Comma between numbers
+  Serial.print(&#x27;,&#x27;);
+  // Button press count
+  Serial.print(pressCount);
+  // Comma between numbers
+  Serial.print(&#x27;,&#x27;);
+  // Knob position: 0 to 1023, then end the line
+  Serial.println(analogRead(POT_PIN));
+}
+</code></pre>
+  <h4>Control mode: joystick_mouse.py</h4>
+  <pre><code># 
+# Reads the command-line options, AI helped me with it when the code didn't work
+import argparse
+# Lets the script pause for the Arduino to restart
+import time
+# Talks to the Arduino over USB serial (install with: pip install pyserial)
+import serial
+# Lists the serial ports, to find the Arduino
+from serial.tools import list_ports
+# Moves and clicks the real mouse (install with: pip install pyautogui)
+import pyautogui
+
+# Serial speed; must match Serial.begin(115200) in the firmware
+BAUD_RATE = 115200
+# Pushes smaller than 12 percent of the stick&#x27;s travel count as zero, so a resting stick does not drift the cursor
+DEAD_ZONE = 0.12
+# Cursor speed with the knob all the way down, in pixels per reading (50 readings per second: 100 px/s)
+SLOW_SPEED = 2
+# Cursor speed with the knob all the way up, in pixels per reading (50 readings per second: 1500 px/s)
+FAST_SPEED = 30
+# Speed curve: above 1, small pushes move very slowly for precise aiming and big pushes move fast
+CURVE = 1.8
+# How many readings to average at start to find where the stick rests
+CALIBRATE_READINGS = 25
+
+# Do not wait between pyautogui actions, so the cursor moves smoothly
+pyautogui.PAUSE = 0
+# Keep pyautogui&#x27;s safety stop: slamming the cursor into a screen corner ends the script
+pyautogui.FAILSAFE = True
+
+
+# Finds the Arduino&#x27;s serial port by its name, or returns None
+def find_port():
+    # Words that Arduino and Arduino-clone USB chips use in their port names and descriptions
+    hints = (&quot;arduino&quot;, &quot;usbmodem&quot;, &quot;usbserial&quot;, &quot;ch340&quot;, &quot;wchusb&quot;, &quot;ttyacm&quot;, &quot;ttyusb&quot;)
+    # Look at every serial port on the computer
+    for p in list_ports.comports():
+        # Join the port&#x27;s name, description and maker into one lowercase string
+        text = f&quot;{p.device} {p.description} {p.manufacturer}&quot;.lower()
+        # The first one with a hint is the Arduino
+        if any(h in text for h in hints):
+            # Hand back its name, e.g. COM5 or /dev/cu.usbmodem1101
+            return p.device
+    # Nothing found
+    return None
+
+
+# Reads one &quot;x,y,presses,knob&quot; line and returns the four numbers, or None for a broken line
+def read_values(link):
+    # Read up to the end of the line and turn the bytes into text
+    line = link.readline().decode(&quot;ascii&quot;, errors=&quot;ignore&quot;).strip()
+    # Split at the commas
+    parts = line.split(&quot;,&quot;)
+    # A good line has exactly four whole numbers
+    if len(parts) != 4 or not all(p.isdigit() for p in parts):
+        # Ignore it, such as the half line right after the Arduino restarts
+        return None
+    # Turn the four pieces into numbers
+    return [int(p) for p in parts]
+
+
+# Turns one joystick reading into a push from -1 to 1, measured from where the stick rests
+def push(raw, center):
+    # Room on the side the stick is pushed toward (the rest point is not always exactly 512), never zero
+    room = max(1.0, (1023 - center) if raw &gt;= center else center)
+    # How far the stick is pushed, as a fraction of that room
+    p = max(-1.0, min(1.0, (raw - center) / room))
+    # Small pushes count as zero
+    if abs(p) &lt; DEAD_ZONE:
+        # No movement
+        return 0.0
+    # Rescale so movement starts gently right at the edge of the dead zone
+    p = (abs(p) - DEAD_ZONE) / (1 - DEAD_ZONE) * (1 if p &gt; 0 else -1)
+    # Apply the curve but keep the direction
+    return (abs(p) ** CURVE) * (1 if p &gt; 0 else -1)
+
+
+# Sends one command line to the Arduino: &quot;C r,g,b&quot; for the LED or &quot;T hz,ms&quot; for the buzzer
+def send(link, text):
+    # Add the newline the firmware waits for and send the bytes
+    link.write((text + &quot;\n&quot;).encode(&quot;ascii&quot;))
+
+
+# Connects, calibrates, then moves and clicks the mouse until stopped
+def main():
+    # Describe the options for --help
+    parser = argparse.ArgumentParser(description=&quot;Use the Arduino joystick as a mouse.&quot;)
+    # Which serial port to use, if finding it automatically fails
+    parser.add_argument(&quot;--port&quot;, help=&quot;serial port, e.g. COM5 or /dev/cu.usbmodem1101&quot;)
+    # Turn up/down the other way
+    parser.add_argument(&quot;--flip-y&quot;, action=&quot;store_true&quot;, help=&quot;swap up and down&quot;)
+    # Turn left/right the other way
+    parser.add_argument(&quot;--flip-x&quot;, action=&quot;store_true&quot;, help=&quot;swap left and right&quot;)
+    # No beeps
+    parser.add_argument(&quot;--quiet&quot;, action=&quot;store_true&quot;, help=&quot;no buzzer beeps&quot;)
+    # Read what was typed on the command line
+    args = parser.parse_args()
+    # Use the given port, or look for the Arduino
+    port = args.port or find_port()
+    # Stop with a clear message if there is none
+    if not port:
+        # Say what to do
+        raise SystemExit(&quot;No Arduino found. Plug it in, close the Arduino Serial Monitor, or pass --port.&quot;)
+    # Open the port; time out reads after 1 s so the script never hangs
+    link = serial.Serial(port, BAUD_RATE, timeout=1)
+    # Say which port is used
+    print(f&quot;Connected to {port}. Waiting for the Arduino to restart...&quot;)
+    # Opening the port restarts the Arduino; give it 2 seconds
+    time.sleep(2)
+    # Throw away anything sent during the restart
+    link.reset_input_buffer()
+    # Tell the user to let go of the stick
+    print(&quot;Calibrating: do not touch the joystick...&quot;)
+    # Stick readings collected while it rests
+    rest = []
+    # Collect the readings
+    while len(rest) &lt; CALIBRATE_READINGS:
+        # One line
+        values = read_values(link)
+        # Keep the good ones
+        if values:
+            # Store x and y
+            rest.append(values[:2])
+    # Average x reading at rest
+    cx = sum(v[0] for v in rest) / len(rest)
+    # Average y reading at rest
+    cy = sum(v[1] for v in rest) / len(rest)
+    # A stick at rest should read near the middle (about 512); far from it means a wiring problem
+    if not (200 &lt; cx &lt; 823 and 200 &lt; cy &lt; 823):
+        # Turn the LED off before stopping
+        send(link, &quot;C 0,0,0&quot;)
+        # What the numbers mean
+        hint = &quot;Near 1023: the joystick&#x27;s GND is not connected. Near 0: its +5V is not connected.&quot;
+        # What to check
+        check = &quot;Check +5V -&gt; Uno 5V (or + rail), GND -&gt; Uno GND (or - rail), VRx -&gt; A0, VRy -&gt; A1, then run again.&quot;
+        # Explain and stop
+        raise SystemExit(f&quot;Joystick reads x={cx:.0f}, y={cy:.0f} at rest; it should be about 512, 512.\n{hint}\n{check}&quot;)
+    # Show the rest point
+    print(f&quot;Rest point x={cx:.0f}, y={cy:.0f}. Ready: push to move, press the stick to click, knob = speed. Ctrl+C to stop.&quot;)
+    # Press count from the last reading, or None before the first
+    last_presses = None
+    # Last LED color sent, so the same color is not sent 50 times a second
+    last_led = None
+    # Time a click flash ends
+    flash_until = 0.0
+    # Leftover fractions of a pixel, so slow movement is not lost to rounding
+    carry_x = 0.0
+    # Same for up/down
+    carry_y = 0.0
+    # Show a &quot;ready&quot; beep
+    if not args.quiet:
+        # Short high note
+        send(link, &quot;T 1047,60&quot;)
+    # Run until Ctrl+C or the safety corner
+    try:
+        # Keep going forever
+        while True:
+            # One reading
+            values = read_values(link)
+            # Skip broken lines
+            if not values:
+                # Next line
+                continue
+            # Unpack the four numbers
+            x, y, presses, knob = values
+            # Knob 0 to 1023 becomes a speed between slow and fast
+            speed = SLOW_SPEED + (knob / 1023) * (FAST_SPEED - SLOW_SPEED)
+            # Sideways move this reading, flipped if asked, plus last time&#x27;s leftover
+            dx = push(x, cx) * speed * (-1 if args.flip_x else 1) + carry_x
+            # Up/down move, flipped if asked, plus leftover
+            dy = push(y, cy) * speed * (-1 if args.flip_y else 1) + carry_y
+            # Whole pixels to move now
+            mx, my = int(dx), int(dy)
+            # Keep the fractions for next time
+            carry_x, carry_y = dx - mx, dy - my
+            # Move the real cursor if there is anything to move
+            if mx or my:
+                # Relative move from where the cursor is
+                pyautogui.moveRel(mx, my, _pause=False)
+            # A change in the press count means the stick was pressed
+            if last_presses is not None and presses != last_presses:
+                # Left click where the cursor is
+                pyautogui.click(_pause=False)
+                # White LED flash for 0.15 s
+                flash_until = time.time() + 0.15
+                # Short click beep
+                if not args.quiet:
+                    # 880 Hz for 40 ms
+                    send(link, &quot;T 880,40&quot;)
+            # Remember the count
+            last_presses = presses
+            # LED: white during a click flash, otherwise blue (slow) to red (fast) to show the knob&#x27;s speed
+            led = &quot;C 255,255,255&quot; if time.time() &lt; flash_until else f&quot;C {round(160 * knob / 1023)},0,{round(160 * (1 - knob / 1023))}&quot;
+            # Send it only when it changes
+            if led != last_led:
+                # Send the color
+                send(link, led)
+                # Remember it
+                last_led = led
+    # Ctrl+C stops the loop
+    except KeyboardInterrupt:
+        # Say goodbye
+        print(&quot;\nStopped.&quot;)
+    # The safety corner stops the loop too
+    except pyautogui.FailSafeException:
+        # Explain why it stopped
+        print(&quot;\nStopped: the cursor hit a screen corner (safety stop).&quot;)
+    # Whatever happened, tidy up
+    finally:
+        # Turn the LED off
+        send(link, &quot;C 0,0,0&quot;)
+        # Close the port so other programs can use it
+        link.close()
+
+
+# Run main() when the file is started directly
+if __name__ == &quot;__main__&quot;:
+    # Start
+    main()
+</code></pre>
+
+  <h3>2.6 Setup and use</h3>
+  <ol>
+    <li><strong>Firmware:</strong> open <code>glowpad.ino</code> in the Arduino IDE, choose the board (Arduino Uno) and port, upload. You don&rsquo;t need the IDE open afterwards; close its Serial Monitor.</li>
+    <li><strong>Play mode:</strong> open <code>play/glow-ninja/index.html</code> in Chrome or Edge, click <strong>Connect Arduino</strong>, pick the Arduino&rsquo;s port. Without a GlowPad, hold the mouse button and swipe; arrow keys set the difficulty.</li>
+    <li><strong>Control mode:</strong> in Terminal, <code>python3 -m pip install pyserial pyautogui</code> once, then <code>python3 joystick_mouse.py</code> (add <code>--port /dev/cu.usbmodem&hellip;</code> if it can&rsquo;t find the board). Keep the stick still for a second while it calibrates. On a Mac, allow Terminal under System Settings &rarr; Privacy &amp; Security &rarr; Accessibility. Stop with Ctrl+C.</li>
+    <li><strong>Only one program can use the port at a time:</strong> disconnect the game page or stop the Python script before switching, and before uploading.</li>
+  </ol>
+
+  <h3>2.7 Notes and troubleshooting</h3>
+  <table>
+    <tr><th>Symptom</th><th>Cause and fix</th></tr>
+    <tr><td>Upload fails: &ldquo;Resource busy&rdquo;</td><td>Another program holds the port. <code>lsof /dev/cu.usbmodem*</code> names it (for me it was VS Code&rsquo;s Serial Monitor). Stop it, then upload.</td></tr>
+    <tr><td>Joystick reads near 1023 at rest</td><td>Its GND isn&rsquo;t connected. My breadboard&rsquo;s rails were split in the middle; I wired the joystick straight to the Uno.</td></tr>
+    <tr><td>Joystick reads near 0 at rest</td><td>Its +5V isn&rsquo;t connected.</td></tr>
+    <tr><td>Cursor doesn&rsquo;t move in Control mode</td><td>macOS blocks it until Terminal is allowed in Accessibility; quit and reopen Terminal after allowing it.</td></tr>
+    <tr><td>Blue doesn&rsquo;t fade while sounds play</td><td>Blue was on D11, which shares Timer2 with <code>tone()</code>. Moved to D5.</td></tr>
+    <tr><td>Up and down are swapped</td><td>Press F in the game, or run the mouse with <code>--flip-y</code>. Joystick modules are mounted either way.</td></tr>
+    <tr><td>Buzzer too quiet</td><td>Low notes are weak on a passive buzzer, so Glow Ninja moves its notes into 1800&ndash;3600 Hz (change <code>LOUD_LOW_HZ</code> and <code>LOUD_HIGH_HZ</code> in its <code>index.js</code> to suit your buzzer). Louder: a 150 &Omega; resistor (33 mA max), or a PN2222 transistor driver: D8 &rarr; 1 k&Omega; &rarr; base, emitter &rarr; GND, collector &rarr; buzzer &minus;, buzzer + &rarr; 47 &Omega; &rarr; 5V, with a 1N4007 across the buzzer (stripe toward 5V) for the coil&rsquo;s voltage spikes. Taping the buzzer under a hole in a box also helps.</td></tr>
+    <tr><td>Colors look wrong (white when off)</td><td>Common-anode LED: its long leg goes to 5V and every value is inverted (<code>255 &minus; value</code>).</td></tr>
+  </table>
+
+  <h2 id="process">3. My process</h2>
+
+  <h3>How I came up with the idea</h3>
+  
+  <p>The joystick turned out to be a poor swipe controller, because it springs back to the center, so I tuned the game around it: the blade goes where the stick points and only cuts on a fast flick. Then I asked a different question: could the same box replace my mouse? That led to Control mode for a Mac mini, which has no mouse or screen of its own, and to thinking about other machines without screens, like servers in a data center, where technicians rely on status lights, beep codes and crash carts.</p>
+  <p>A Mac mini, a home server, a kiosk or a machine in a server rack has no screen, keyboard or trackpad of its own. When something goes wrong, people wheel over a monitor and keyboard (a &ldquo;crash cart&rdquo;) or rely on status lights and beep codes. I wanted to explore a small physical controller that both <strong>gives input</strong> (a joystick and a knob) and <strong>gives feedback without a screen</strong> (light color and sound). A game was the fastest way to test whether that feedback feels good; the mouse mode shows where it could go.</p>
+
+  <h3>How I approached the challenge</h3>
+  <ol>
+    <li>I fixed the wiring and the two-way text messages (<code>x,y,presses,knob</code> out, <code>C</code> and <code>T</code> in) early, so every later app reused the same firmware without re-uploading.</li>
+    <li>I tested Glow Ninja with a simulated Arduino before trying the hardware, and kept a mouse fallback so anyone can try it without a GlowPad.</li>
+    <li>When the stick fought the game (swiping), I changed how the game reads the stick rather than the hardware.</li>
+    <li>The Uno R3&rsquo;s USB can only be a serial port, not a mouse, so a small Python program turns its messages into real cursor moves. An Uno R4 or Leonardo could be a USB mouse directly, which is the next step.</li>
+    <li>Once the game and the mouse shared the firmware, the controller became one product with two modes.</li>
+  </ol>
+  <h3>Lessons learned</h3>
+  <ul>
+    <li>Because the Arduino only senses, reports and obeys, one box became a game controller and a mouse without changing a line of firmware.</li>
+    <li>A spring-loaded joystick is good at pointing, bad at fast swipes, so the game had to be tuned to it.</li>
+    <li> split breadboard rail (the joystick read 1023), a serial port held by VS Code, and a missing macOS permission. Reading the raw numbers in the Serial Monitor found each one fastest.</li>
+    <li><strong>Hidden hardware conflicts are real:</strong> <code>tone()</code> silently took over D11&rsquo;s timer, and 9600 baud was too slow for four numbers 50 times a second.</li>
+    <li><strong>Feedback needs tuning too:</strong> the buzzer was nearly silent at low notes until I moved every sound into its loud range.</li>
+  </ul>
+
+  <h2>Use of AI tools</h2>
+  <p>I used Claude (Anthropic&rsquo;s AI assistant) to help set up the strcuture of the code and debugged them, debug wiring and setup problems, draw the schematic that match my sketch, also well as breadboard for better visualization. I built, wired and tested GlowPad myself.</p>
+
+  <p style="margin-top:48px"><a href="../index.html">&larr; Back to home</a></p>
+</main>
+</body>
+</html>
