@@ -114,14 +114,7 @@
   <figure>
     <img src="images/glowpad_breadboard.png" alt="Breadboard layout: RGB LED in d10 to d13 with 220 ohm resistors in columns 10, 12 and 13; passive buzzer in d18 and d21 with a 220 ohm resistor in column 18; potentiometer in h25 to h27; the Uno's 5V and GND on the bottom rails; the joystick wired to the rails and to A0, A1 and D2.">
 </figure>
-  <table>
-    <tr><th>Part</th><th>Arduino pin</th><th>Why</th></tr>
-    <tr><td>Joystick VRx / VRy</td><td>A0 / A1</td><td>Analog inputs read 0&ndash;5 V as 0&ndash;1023.</td></tr>
-    <tr><td>Joystick SW</td><td>D2</td><td>Digital input with the internal pull-up.</td></tr>
-    <tr><td>Knob middle leg (outer legs to 5V and GND)</td><td>A2</td><td>Analog input.</td></tr>
-    <tr><td>LED red / green / blue (each via 220 &Omega;), longest leg to GND</td><td>D9 / D10 / D5</td><td>PWM pins (~) that <code>tone()</code> doesn&rsquo;t disturb.</td></tr>
-    <tr><td>Buzzer + leg (via 220 &Omega;), other leg to GND</td><td>D8</td><td>Any digital pin works with <code>tone()</code>.</td></tr>
-  </table>
+  
   <p><strong>Step by step:</strong></p>
   <ol>
     <li><strong>Unplug the USB cable.</strong> Always wire with the power off.</li>
